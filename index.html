@@ -76,11 +76,11 @@ details.fold details.fold{margin:6px 0;border-color:var(--line)}
 </style>
 </head>
 <body>
-<header><h1 onclick="location.hash='#/'">내신 사이트</h1><span id="syncState" class="sub"></span><nav><button class="btn sm" id="backBtn" onclick="goBack()" title="이전 화면으로 (앱 안에서 본 순서대로)">← 뒤로</button><button class="btn sm" id="undoBtn" onclick="undo()" title="직전 동작 되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="btn sm" id="redoBtn" onclick="redo()" title="다시 실행">↷</button><button class="btn sm" onclick="location.hash='#/'">홈</button><button class="btn sm" onclick="location.hash='#/sheets'">시험지별</button><button class="btn sm" onclick="location.hash='#/schools'">학교일정</button><button class="btn sm" onclick="location.hash='#/msg'">문자</button><button class="btn sm" id="quickAnsBtn" onclick="window.open(QUICK_ANS_URL,'_blank','noopener')" title="빠른정답 사이트 (새 창, 접속 코드 필요)">빠른정답 ↗</button><button class="btn sm" onclick="location.hash='#/backup'">백업</button></nav></header>
+<header><h1 onclick="location.hash='#/'">내신 사이트</h1><span id="syncState" class="sub"></span><nav><button class="btn sm" id="backBtn" onclick="goBack()" title="이전 화면으로 (앱 안에서 본 순서대로)">← 뒤로</button><button class="btn sm" id="undoBtn" onclick="undo()" title="직전 동작 되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="btn sm" id="redoBtn" onclick="redo()" title="다시 실행">↷</button><button class="btn sm" onclick="location.hash='#/'">홈</button><button class="btn sm" onclick="location.hash='#/sheets'">시험지별</button><button class="btn sm" onclick="location.hash='#/jikbo'">직전보강</button><button class="btn sm" onclick="location.hash='#/schools'">학교일정</button><button class="btn sm" onclick="location.hash='#/msg'">문자</button><button class="btn sm" id="quickAnsBtn" onclick="window.open(QUICK_ANS_URL,'_blank','noopener')" title="빠른정답 사이트 (새 창, 접속 코드 필요)">빠른정답 ↗</button><button class="btn sm" onclick="location.hash='#/backup'">백업</button></nav></header>
 <main id="app"></main>
 <div id="printArea"></div>
 <script src="roster.js"></script>
-<script src="firebase-config.js?v=20261126165930"></script>
+<script src="firebase-config.js?v=20261201145242"></script>
 <script>
 /* ===== 저장소 (지금은 이 기기 localStorage. 나중에 Firebase로 교체할 자리) ===== */
 /* ===== 시험 3종류 (2026-11-20 사용자): 단원별 모의고사 · 기출 예상 모의고사 · 실전 기출 모의고사 ===== */
@@ -89,7 +89,7 @@ function guessCat(e){if(EXAM_CATS.some(c=>c.k===e.type))return e.type;const n=e.
 function normExamTypes(){(DB.exams||[]).forEach(e=>{const c=guessCat(e);if(c&&e.type!==c)e.type=c})}
 const SCHOOL_SEED={'경원중':['2026-12-14','2026-12-16'],'동덕여중':['2026-12-08','2026-12-10'],'동양중':['',''],'동작중':['',''],'방배중':['2026-12-15','2026-12-17'],'상현중':['',''],'서문여중':['2026-12-11','2026-12-15'],'서운중':['2026-12-16','2026-12-18'],'서일중':['2026-12-14','2026-12-16'],'서초중':['2026-12-16','2026-12-17'],'세화여중':['2026-12-14','2026-12-17'],'신동중':['2026-12-08','2026-12-09'],'신반포중':['2026-12-21','2026-12-23'],'언북중':['',''],'여의도중':['',''],'영동중':['2026-12-14','2026-12-16'],'오산중':['',''],'옥정중':['',''],'원촌중':['2026-12-09','2026-12-10'],'중대부중':['','']}; // 엑셀 학교시험일정(내신 일정 캘린더)의 시험기간
 function schoolKey(n){return String(n||'').trim().replace(/^서울/,'')}
-function ensureSchools(){const S=DB.schools=DB.schools||{};Object.entries(SCHOOL_SEED).forEach(([k,v])=>{if(!S[k])S[k]={start:v[0],end:v[1],math:'',prep:''}});Object.values((DB.roster&&DB.roster.students)||{}).forEach(x=>{const k=schoolKey(x.school);if(k&&!S[k])S[k]={start:'',end:'',math:'',prep:''}})}
+function ensureSchools(){const S=DB.schools=DB.schools||{};Object.entries(SCHOOL_SEED).forEach(([k,v])=>{if(!S[k])S[k]={start:v[0],end:v[1],math:'',prep:''}});Object.values((DB.roster&&DB.roster.students)||{}).forEach(x=>{const k=schoolKey(x.school);if(k&&!S[k])S[k]={start:'',end:'',math:'',prep:''}});Object.values(S).forEach(x=>{if(x.prep&&!x.jb)x.jb={'중1':{date:x.prep},'중2':{date:x.prep}}})}
 const KEY='naesin_v1';
 const EMPTY=()=>({exams:[],results:{},memos:{},comments:{},notes:{},att:{},daily:[],lessons:[],roster:null});
 let DB=(()=>{try{return Object.assign(EMPTY(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return EMPTY()}})();
@@ -262,7 +262,7 @@ window.addEventListener('hashchange',()=>{if(NAVSKIP){NAVSKIP=false;updateBack()
 function goBack(){if(NAVST.length>1){NAVST.pop();NAVSKIP=true;location.hash=NAVST[NAVST.length-1]}else location.hash='#/'}
 document.addEventListener('DOMContentLoaded',updateBack);
 /* 새 버전 알림: 사이트에 새 버전이 올라오면 화면 아래에 알려줘요 */
-const QUICK_ANS_URL='https://golden-genie-fafebf.netlify.app/';const BUILD_ID='20261126165930';
+const QUICK_ANS_URL='https://golden-genie-fafebf.netlify.app/';const BUILD_ID='20261201145242';
 async function checkNewVersion(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol))return;
   try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());
@@ -349,14 +349,27 @@ function sheetsPage(app){
 function schMd(d){if(!d)return '';const t=new Date(d+'T00:00:00');return (t.getMonth()+1)+'/'+t.getDate()+'('+DOW[t.getDay()]+')'}
 function schDday(d){if(!d)return null;const n=Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n}
 function schDtxt(n){return n==null?'':n>0?'D-'+n:n===0?'D-day':'지남'}
-function schInfo(name){const k=schoolKey(name),x=(DB.schools||{})[k]||{};const math=x.math||'',prep=x.prep||(math?shiftDate(math,-1):'');
-  const base=x.start||math,n=schDday(base);return {k,start:x.start||'',end:x.end||'',math,prep,prepAuto:!x.prep&&!!math,n}}
-function schoolCell(name){const i=schInfo(name);
+const JB_GRADES=['중1','중2'];
+function jbOf(k,g){const x=(DB.schools||{})[k]||{};return ((x.jb||{})[g])||{}}
+function jbTime(e){return e.from?e.from+(e.to?'~'+e.to:''):''}
+function schInfo(name,grade){const k=schoolKey(name),x=(DB.schools||{})[k]||{};const math=x.math||'',e=jbOf(k,grade),prep=e.date||(math?shiftDate(math,-1):'');
+  const base=x.start||math,n=schDday(base);return {k,start:x.start||'',end:x.end||'',math,prep,prepTime:jbTime(e),prepAuto:!e.date&&!!math,n}}
+function schoolCell(name,grade){const i=schInfo(name,grade);
   const rng=i.start?schMd(i.start)+(i.end&&i.end!==i.start?'~'+schMd(i.end):''):'';
   const part=(t,v)=>`<span style="white-space:nowrap">${t} ${v?esc(v):'<span style="color:#b45309">미입력</span>'}</span>`;
   const dd=i.n==null?'':`<b style="margin-left:6px;color:${i.n>=0&&i.n<=14?'#dc2626':'#64748b'}">${schDtxt(i.n)}</b>`;
-  return `<div>${esc(name||'')}${dd}</div><a href="#/schools" class="sub" style="font-size:12px;display:block;text-decoration:none;color:#475569" title="누르면 학교 시험일정 입력 화면">${part('학교시험',rng)} / ${part('수학시험',schMd(i.math))} / ${part('직전보강',schMd(i.prep))}</a>`}
+  return `<div>${esc(name||'')}${dd}</div><a href="#/schools" class="sub" style="font-size:12px;display:block;text-decoration:none;color:#475569" title="누르면 학교 시험일정 입력 화면">${part('학교시험',rng)} / ${part('수학시험',schMd(i.math))} / ${part('직전보강',i.prep?schMd(i.prep)+(i.prepTime?' '+i.prepTime:'')+(i.prepAuto?' (예정)':i.prepTime?'':' 시간 미정'):'')}</a>`}
 function schSet(k,f,v){DB.schools=DB.schools||{};const x=DB.schools[k]=DB.schools[k]||{start:'',end:'',math:'',prep:''};x[f]=v;if(f==='math'&&!v)x.prep='';save();render()}
+function schJb(k,g,f,v){DB.schools=DB.schools||{};const x=DB.schools[k]=DB.schools[k]||{start:'',end:'',math:'',prep:''};x.jb=x.jb||{};const e=x.jb[g]=x.jb[g]||{};e[f]=v;save();const b=document.getElementById('jikboBoard');if(b)b.innerHTML=jikboHtml()}
+function jikboList(){ensureSchools();const by={};Object.values(DB.roster.students).filter(s=>!s.archived).forEach(s=>{const k=schoolKey(s.school);if(!k)return;by[k]=by[k]||{};(by[k][s.grade]=by[k][s.grade]||[]).push(s.name)});
+  const ok=[],wait=[];Object.keys(DB.schools).forEach(k=>JB_GRADES.forEach(g=>{const e=jbOf(k,g),names=((by[k]||{})[g])||[];if(!e.date||(!names.length&&!e.from))return;(e.from?ok:wait).push({k,g,date:e.date,from:e.from||'',time:jbTime(e),names,math:(DB.schools[k]||{}).math||''})}));return {ok,wait}}
+function jikboHtml(){const {ok,wait}=jikboList(),dates=[...new Set(ok.map(x=>x.date))].sort();
+  const cell=(d,g)=>ok.filter(x=>x.date===d&&x.g===g).sort((a,b)=>a.from.localeCompare(b.from)||a.k.localeCompare(b.k)).map(x=>`<div style="margin:2px 0"><b style="font-size:15px">${esc(x.time)}</b> <b>${esc(x.k)}</b> <span class="sub" title="${esc(x.names.join(', '))}">${x.names.length?x.names.length+'명':''}${x.math?' · 수학 '+esc(schMd(x.math)):''}</span></div>`).join('')||'<span class="sub">-</span>';
+  const rows=dates.map(d=>{const n=schDday(d),past=n!=null&&n<0;return `<tr style="${past?'opacity:.45':''}"><td style="white-space:nowrap;font-weight:700;vertical-align:top">${esc(schMd(d))}<div class="sub" style="font-size:12px;color:${n!=null&&n>=0&&n<=7?'#dc2626':'#64748b'}">${schDtxt(n)}</div></td><td style="vertical-align:top;white-space:normal">${cell(d,'중1')}</td><td style="vertical-align:top;white-space:normal;border-left:2px solid var(--line)">${cell(d,'중2')}</td></tr>`}).join('');
+  const w=wait.sort((a,b)=>a.date.localeCompare(b.date)||a.g.localeCompare(b.g)||a.k.localeCompare(b.k)).map(x=>`${x.g} ${esc(x.k)} ${esc(schMd(x.date))}`).join(' · ');
+  return `${dates.length?`<table class="t" style="margin-top:8px;table-layout:fixed;width:100%"><colgroup><col style="width:96px"><col><col></colgroup><tr><th>날짜</th><th style="text-align:center">중1</th><th style="text-align:center">중2</th></tr>${rows}</table>`:'<p class="note" style="margin:8px 0 0">시작 시간까지 입력된 직전보강이 아직 없어요. 학교일정에서 날짜와 시간을 입력하면 여기에 나타나요.</p>'}${w?`<div class="sub" style="margin-top:8px;color:#92400e">시간 미정(날짜만 입력): ${w}</div>`:''}`}
+function jikboPage(app){app.innerHTML=`<div class="row"><h2 style="margin:0">직전보강 한눈에</h2><span class="sub">중1·중2 · 날짜와 시작 시간까지 입력된 것만</span><span class="sp"></span><button class="btn sm" onclick="printJikbo()">인쇄</button><button class="btn sm pri" onclick="location.hash='#/schools'">날짜·시간 입력하기</button></div><div class="card" style="margin-top:10px"><div id="jikboBoard">${jikboHtml()}</div></div>`}
+function printJikbo(){$('#printArea').innerHTML=`<div class="rep" style="padding:16px"><h1>직전보강 일정 (중1·중2)</h1><div>${today()} 기준</div>${jikboHtml()}</div>`;setTimeout(()=>window.print(),50)}
 function schAdd(){const el=document.getElementById('sch-new'),k=schoolKey(el&&el.value);if(!k)return toast('학교 이름을 적어 주세요');DB.schools=DB.schools||{};if(!DB.schools[k])DB.schools[k]={start:'',end:'',math:'',prep:''};save();render()}
 function schoolsPage(app){
   ensureSchools();
@@ -365,10 +378,14 @@ function schoolsPage(app){
   const ord=(a,b)=>{const A=(DB.schools[a].start||DB.schools[a].math||'9999'),B=(DB.schools[b].start||DB.schools[b].math||'9999');return A.localeCompare(B)||a.localeCompare(b)};
   withStu.sort(ord);noStu.sort(ord);
   const row=k=>{const x=DB.schools[k],i=schInfo(k),st=(by[k]||[]).map(s=>s.name);
+    const gs0=JB_GRADES.filter(g=>(by[k]||[]).some(s=>s.grade===g)||jbOf(k,g).from),gs=gs0.length?gs0:JB_GRADES;
+    const jbCell=gs.map(g=>{const e=jbOf(k,g),auto=!e.date&&x.math?shiftDate(x.math,-1):'';const inx=(f,t,w,tt)=>`<input type="${t}" value="${esc(e[f]||'')}" onchange="schJb('${esc(k)}','${g}','${f}',this.value)" style="width:${w}px" title="${tt}">`;
+      return `<div style="white-space:nowrap;margin:2px 0"><b style="display:inline-block;min-width:28px">${g}</b> ${inx('date','date',138,g+' 직전보강 날짜')} ${inx('from','time',134,'시작 시간')} ~ ${inx('to','time',134,'끝 시간(선택)')}</div>${auto?`<div class="sub" style="font-size:11px;margin-left:32px">날짜 미입력 → 예정 ${esc(schMd(auto))} (수학시험 전날)</div>`:''}`}).join('');
     const inp=(f,v)=>`<input type="date" value="${esc(v||'')}" onchange="schSet('${esc(k)}','${f}',this.value)" style="width:140px">`;
-    return `<tr><td style="font-weight:700;white-space:nowrap">${esc(k)}</td><td class="sub" style="white-space:normal;min-width:120px">${st.length?st.length+'명 · '+esc(st.join(', ')):'-'}</td><td>${inp('start',x.start)}</td><td>${inp('end',x.end)}</td><td>${inp('math',x.math)}</td><td><input type="date" value="${esc(x.prep||'')}" placeholder="${esc(i.prep)}" onchange="schSet('${esc(k)}','prep',this.value)" style="width:140px">${i.prepAuto?`<div class="sub" style="font-size:11px">자동: 수학시험 전날 ${esc(schMd(i.prep))}</div>`:''}</td><td style="white-space:nowrap;font-weight:700;color:${i.n!=null&&i.n>=0&&i.n<=14?'#dc2626':'#64748b'}">${schDtxt(i.n)}</td></tr>`};
-  const head='<tr><th>학교</th><th>우리 학생</th><th>시험기간 시작</th><th>시험기간 끝</th><th>수학시험</th><th>직전보강 (비우면 수학시험 전날)</th><th>D-day</th></tr>';
-  app.innerHTML=`<div class="row"><h2 style="margin:0">학교 시험일정</h2><span class="sub">학교시험 기간 · 수학시험 날짜 · 직전보강일을 입력해요. 입력하면 반 [명단]의 학교 옆에 바로 보여요.</span></div>
+    return `<tr><td style="font-weight:700;white-space:nowrap">${esc(k)}</td><td class="sub" style="white-space:normal;min-width:120px">${st.length?st.length+'명 · '+esc(st.join(', ')):'-'}</td><td>${inp('start',x.start)}</td><td>${inp('end',x.end)}</td><td>${inp('math',x.math)}</td><td>${jbCell}</td><td style="white-space:nowrap;font-weight:700;color:${i.n!=null&&i.n>=0&&i.n<=14?'#dc2626':'#64748b'}">${schDtxt(i.n)}</td></tr>`};
+  const head='<tr><th>학교</th><th>우리 학생</th><th>시험기간 시작</th><th>시험기간 끝</th><th>수학시험</th><th>직전보강 · 학년별 날짜와 시간</th><th>D-day</th></tr>';
+  app.innerHTML=`<div class="row"><h2 style="margin:0">학교 시험일정</h2><span class="sub">학교시험 기간 · 수학시험 날짜 · 학년별 직전보강 날짜와 시간을 입력해요. 입력하면 반 [명단]의 학교 옆과 아래 '한눈에' 표에 바로 보여요.</span></div>
+  <div class="card" style="margin-top:10px"><div class="row"><b style="font-size:16px">직전보강 한눈에</b><span class="sub">날짜와 시작 시간까지 입력된 것만 보여요</span><span class="sp"></span><button class="btn sm" onclick="printJikbo()">인쇄</button></div><div id="jikboBoard">${jikboHtml()}</div></div>
   <div class="scroll" style="max-height:none;margin-top:10px"><table class="t">${head}${withStu.map(row).join('')||'<tr><td colspan="7" class="sub">학생이 있는 학교가 아직 없어요.</td></tr>'}</table></div>
   ${noStu.length?`<details style="margin-top:12px"><summary class="sub">학생이 아직 없는 학교 ${noStu.length}곳 (일정 미리 입력)</summary><div class="scroll" style="max-height:none"><table class="t">${head}${noStu.map(row).join('')}</table></div></details>`:''}
   <div class="row" style="margin-top:12px"><input id="sch-new" placeholder="학교 추가 (예: 대치중)" style="width:180px"><button class="btn sm" onclick="schAdd()">+ 학교 추가</button></div>
@@ -527,6 +544,7 @@ function render(){
   if(p==='msg') return msgPage(app,a,q.get('s'));
   if(p==='sheets') return sheetsPage(app);
   if(p==='schools') return schoolsPage(app);
+  if(p==='jikbo') return jikboPage(app);
   if(p==='classedit') return classEdit(app,a);
   if(p==='backup') return backupPage(app);
   home(app);
@@ -1423,7 +1441,7 @@ function classPage(app,cid,tab,q){
       <div class="row" style="margin-top:8px"><select id="ns-e"><option value="">기존 학생에서 선택…</option>${others.map(s=>`<option value="${s.id}">${esc(s.name)} · ${esc(s.grade)} ${esc(s.school)}</option>`).join('')}</select><button class="btn" onclick="existStu('${cid}')">이 반에 넣기</button></div>
       <details style="margin-top:8px"><summary class="sub">여러 명 한꺼번에 (한 줄에 [ID,] 이름, 학년, 학교)</summary><textarea id="ns-b" rows="4" placeholder="2169926, 김철수, 중2, 서일중   (ID는 생략 가능)"></textarea><button class="btn sm" onclick="bulkStu('${cid}')">추가</button></details></div>
     <table class="t" style="margin-top:12px"><tr><th>이름</th><th>학년</th><th>학교 · 시험일정</th><th>최근 점수</th><th></th></tr>`+c.members.map(m=>{const s=stu(m.id);const last=examsOf(cid).map(e=>score(e,m.id)).find(v=>v!=null);
-      return `<tr class="${m.hold?'hold':''}"><td><a href="#/student/${m.id}" style="color:inherit">${esc(s.name)}</a>${m.hold?' <span class="badge">휴원</span>':''}</td><td>${esc(s.grade)}</td><td>${schoolCell(s.school)}</td><td>${fmt(last)}</td>
+      return `<tr class="${m.hold?'hold':''}"><td><a href="#/student/${m.id}" style="color:inherit">${esc(s.name)}</a>${m.hold?' <span class="badge">휴원</span>':''}</td><td>${esc(s.grade)}</td><td>${schoolCell(s.school,s.grade)}</td><td>${fmt(last)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="toggleHold('${cid}','${m.id}')">${m.hold?'복귀':'휴원'}</button> <select class="btn sm" onchange="moveStu('${cid}','${m.id}',this.value)"><option value="">이동…</option>${targets.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select> <button class="btn sm danger" onclick="outStu('${cid}','${m.id}')">빼기</button> <button class="btn sm danger" title="모든 반에서 빼고 보관(기록은 남아요)" onclick="archiveStu('${m.id}')">퇴원</button></td></tr>`}).join('')+`</table><p class="note" style="margin-top:8px"><b>휴원</b>=반에 남은 채 잠시 쉼 · <b>빼기</b>=이 반에서만 제외(다른 반은 유지) · <b>퇴원</b>=모든 반에서 빠지고 보관 ([학생 전체] → 퇴원 포함에서 복원)</p>
     <div class="row" style="margin-top:12px"><button class="btn sm" onclick="location.hash='#/classedit/${cid}'">반 설정</button></div>`;
   }else{
