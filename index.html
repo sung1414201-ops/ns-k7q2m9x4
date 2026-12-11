@@ -80,7 +80,7 @@ details.fold details.fold{margin:6px 0;border-color:var(--line)}
 <main id="app"></main>
 <div id="printArea"></div>
 <script src="roster.js"></script>
-<script src="firebase-config.js?v=20261201145242"></script>
+<script src="firebase-config.js?v=20261211153011"></script>
 <script>
 /* ===== 저장소 (지금은 이 기기 localStorage. 나중에 Firebase로 교체할 자리) ===== */
 /* ===== 시험 3종류 (2026-11-20 사용자): 단원별 모의고사 · 기출 예상 모의고사 · 실전 기출 모의고사 ===== */
@@ -262,7 +262,7 @@ window.addEventListener('hashchange',()=>{if(NAVSKIP){NAVSKIP=false;updateBack()
 function goBack(){if(NAVST.length>1){NAVST.pop();NAVSKIP=true;location.hash=NAVST[NAVST.length-1]}else location.hash='#/'}
 document.addEventListener('DOMContentLoaded',updateBack);
 /* 새 버전 알림: 사이트에 새 버전이 올라오면 화면 아래에 알려줘요 */
-const QUICK_ANS_URL='https://golden-genie-fafebf.netlify.app/';const BUILD_ID='20261201145242';
+const QUICK_ANS_URL='https://golden-genie-fafebf.netlify.app/';const BUILD_ID='20261211153011';
 async function checkNewVersion(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol))return;
   try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());
@@ -980,7 +980,62 @@ function importBundle(d){ // 한 파일에 일일테스트·수업 기록·출�
 }
 
 /* ===== 출결 월간 현황 (반별 표) · 학생별 달력 ===== */
-const attToggle=(cid,v,m)=>`<div class="row" style="margin-bottom:10px"><button class="btn sm ${v==='day'?'pri':''}" onclick="location.hash='#/class/${cid}?tab=att'">날짜별 입력</button><button class="btn sm ${v==='month'?'pri':''}" onclick="location.hash='#/class/${cid}?tab=att&view=month${m?'&m='+m:''}'">월간 현황</button></div>`;
+const attToggle=(cid,v,m)=>`<div class="row" style="margin-bottom:10px"><button class="btn sm ${v==='day'?'pri':''}" onclick="location.hash='#/class/${cid}?tab=att'">날짜별 입력</button><button class="btn sm ${v==='month'?'pri':''}" onclick="location.hash='#/class/${cid}?tab=att&view=month${m?'&m='+m:''}'">월간 현황</button><span class="sp"></span><button class="btn sm" onclick="printAttBook(['${cid}'])" title="내신 기간 전체(11월~12월)를 회차별로 A4 가로 한 장에">🖨 이 반 출석부(기간 전체)</button><button class="btn sm" onclick="printAttBook()" title="모든 반을 반마다 한 장씩">🖨 전체 반 출석부</button></div>`;
+/* ===== 기간 출석부 인쇄: 내신 기간 전체를 회차별로, 정규 요일 + 체크된 날(직보·보강) 모두 ===== */
+function attBookCols(c){
+  const D=DB.att[c.id]||{},ds=mDays(c);
+  const rec=Object.keys(D).filter(d=>Object.values(D[d]||{}).some(r=>r&&r.s)).sort();
+  let s=c.start||rec[0]||'',e=c.end||rec[rec.length-1]||'';
+  if(!s||!e)return [];
+  if(rec.length){if(rec[0]<s)s=rec[0];if(rec[rec.length-1]>e)e=rec[rec.length-1]}
+  const out=[];let x=s,n=0;
+  while(x<=e){const reg=ds.includes(mDow(x)),has=rec.includes(x);
+    if(reg||has){if(reg)n++;out.push({d:x,n:reg?n:0,extra:!reg,has})}x=shiftDate(x,1)}
+  return out;
+}
+function attBookHtml(c){
+  const D=DB.att[c.id]||{},cols=attBookCols(c),td=today();
+  if(!cols.length)return `<div class="ab-page"><h1>${esc(c.name)} 출석부</h1><p>표시할 수업일이 없어요(반 기간·요일 또는 출결 기록 필요).</p></div>`;
+  const ids=[...new Set([...c.members.filter(m=>!m.hold).map(m=>m.id),...cols.flatMap(x=>Object.keys(D[x.d]||{}))])].filter(stu);
+  ids.sort((a,b)=>stu(a).name.localeCompare(stu(b).name,'ko'));
+  const N=cols.length,fs=N>30?9:N>22?10:N>14?11:12;
+  // 달별 묶음
+  const months=[];cols.forEach(x=>{const m=+x.d.slice(5,7);const L=months[months.length-1];if(L&&L.m===m)L.k++;else months.push({m,k:1})});
+  const mStart=new Set();let i=0;months.forEach(M=>{mStart.add(i);i+=M.k});
+  const bl=j=>(j>0&&mStart.has(j)?'border-left:2.5px solid #000;':'')+(cols[j].extra?'border-left:2.5px solid #000;border-right:2.5px solid #000;':'');
+  const tot={p:0,l:0,a:0,e:0};
+  const rows=ids.map((sid,ri)=>{const k={p:0,l:0,a:0,e:0};
+    const cells=cols.map((x,j)=>{const r=(D[x.d]||{})[sid];let ch='';if(r&&r.s){k[r.s]++;ch=ACELL[r.s][0]}
+      return `<td style="${bl(j)}${x.extra?'background:#d9d9d9;':''}">${ch}</td>`}).join('');
+    ['p','l','a','e'].forEach(z=>tot[z]+=k[z]);const rc=k.p+k.l+k.a+k.e,rt=rc?Math.round((k.p+k.l+k.e)/rc*100)+'%':'-';
+    const st=stu(sid);
+    return `<tr><td class="ab-no">${ri+1}</td><td class="ab-nm">${esc(st.name)}<span class="ab-sc">${esc(st.school||'')}</span></td>${cells}<td class="ab-s">${k.p}</td><td class="ab-s">${k.l}</td><td class="ab-s">${k.a}</td><td class="ab-s">${k.e}</td><td class="ab-s">${rt}</td></tr>`}).join('');
+  const recAll=tot.p+tot.l+tot.a+tot.e,rate=recAll?Math.round((tot.p+tot.l+tot.e)/recAll*100)+'%':'-';
+  const exN=cols.filter(x=>x.extra).length;
+  const h1=months.map((M,j)=>`<th colspan="${M.k}" style="${j>0?'border-left:2.5px solid #000;':''}font-size:${fs+2}px">${M.m}월</th>`).join('');
+  const h2=cols.map((x,j)=>`<th style="${bl(j)}${x.extra?'background:#555;color:#fff!important;':''}">${x.extra?'직보':x.n+'회'}</th>`).join('');
+  const h3=cols.map((x,j)=>{const dw=mDow(x.d);return `<th style="${bl(j)}${x.extra?'background:#bdbdbd;font-weight:700':'font-weight:400'}">${+x.d.slice(5,7)}/${+x.d.slice(8)}<br>${dw}</th>`}).join('');
+  const regN=cols.filter(x=>!x.extra).length;
+  return `<div class="ab-page"><div class="ab-top"><h1>${esc(c.name)} 출석부</h1><span>${c.days?esc(c.days)+' · ':''}${cols[0].d.slice(5).replace('-','/')} ~ ${cols[N-1].d.slice(5).replace('-','/')} · 정규 ${regN}회${exN?' + 직보 '+exN+'회':''} · ${ids.length}명</span></div>
+  <table class="ab" style="font-size:${fs}px"><colgroup><col style="width:22px"><col style="width:${fs*10}px">${cols.map(()=>'<col>').join('')}<col style="width:${fs*2.3}px"><col style="width:${fs*2.3}px"><col style="width:${fs*2.3}px"><col style="width:${fs*2.3}px"><col style="width:${fs*3.6}px"></colgroup>
+  <thead><tr><th rowspan="3">#</th><th rowspan="3">이름</th>${h1}<th rowspan="3">출</th><th rowspan="3">지</th><th rowspan="3">결</th><th rowspan="3">조</th><th rowspan="3">출석률</th></tr><tr>${h2}</tr><tr>${h3}</tr></thead><tbody>${rows}</tbody></table>
+  <div class="ab-foot"><span>○ 출석 · 지 지각 · ✕ 결석 · 조 조퇴 · 진한 회색·굵은 테두리 칸 = 직보(정규 요일이 아닌 날, 회차에 안 셈)</span><span>반 출석률 ${rate} · 결석 ${tot.a} · 지각 ${tot.l} · 조퇴 ${tot.e} · 발행 ${td}</span></div></div>`;
+}
+function printAttBook(ids){
+  const L=(ids||DB.roster.classes.filter(c=>!c.archived&&(c.members.some(m=>!m.hold)||Object.keys(DB.att[c.id]||{}).length)).map(c=>c.id)).map(cls).filter(Boolean);
+  if(!L.length){alert('인쇄할 반이 없어요.');return}
+  $('#printArea').innerHTML=`<style>@page{size:A4 landscape;margin:8mm}
+  .ab-page{page-break-after:always;break-after:page;font-family:"Malgun Gothic",sans-serif}.ab-page:last-child{page-break-after:auto;break-after:auto}
+  .ab-top{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}.ab-top h1{font-size:20px;margin:0}.ab-top span{font-size:12px}
+  table.ab{width:99%;table-layout:fixed;border-collapse:collapse}
+  table.ab th,table.ab td{border:1px solid #555;text-align:center;padding:3px 1px;line-height:1.25;overflow:hidden}
+  table.ab thead th{background:#eef3f9}table.ab tbody td{height:24px;font-weight:700}
+  table.ab td.ab-nm{text-align:left;padding-left:4px;white-space:nowrap;font-weight:600}.ab-sc{font-size:.75em;font-weight:400;margin-left:3px}
+  table.ab td.ab-no{font-weight:400}table.ab td.ab-s{font-weight:600;background:#fafafa}
+  table.ab tr{page-break-inside:avoid}
+  .ab-foot{display:flex;justify-content:space-between;font-size:11px;margin-top:5px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>${L.map(attBookHtml).join('')}`;
+  setTimeout(()=>window.print(),80)}
 const ymShift=(ym,n)=>{const [y,m]=ym.split('-').map(Number),t=new Date(y,m-1+n,1);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')};
 const daysIn=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
 const ymLabel=ym=>`${ym.slice(0,4)}년 ${+ym.slice(5)}월`;
